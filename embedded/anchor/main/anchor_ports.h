@@ -22,3 +22,17 @@
   - ESP-IDF SPI https://docs.espressif.com/projects/esp-idf/en/stable/esp32c3/api-reference/peripherals/spi_master.html
   - ESP-IDF I2C https://docs.espressif.com/projects/esp-idf/en/stable/esp32c3/api-reference/peripherals/i2c.html
 */
+
+// Libraries
+#pragma once // prevent circular dependency issues, standard for header files
+#include <stdbool.h>
+#include <stdint.h>
+#include "esp_err.h"
+
+// data struct returned from anchor trilateration
+
+// DWM3000 port - need to configure GP-SPI2, CS, IRQ, reset/wake
+
+// LCD port - need to call student written driver
+
+// Network port - needs to connect over WiFi radio and send JSON contract
