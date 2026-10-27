@@ -30,9 +30,25 @@
 #include "esp_err.h"
 
 // data struct returned from anchor trilateration
+typedef struct
+{
+  char tag_id[32]; // associated tag ID
+  int64_t timestamp_ms; // timestamp for time logging/verification
+  // tag coordinates (x,y) in cm
+  float x_cm;
+  float y_cm;
+  // check that measurement is valid/within covered range
+  bool valid;
+} anchor_position_t;
 
 // DWM3000 port - need to configure GP-SPI2, CS, IRQ, reset/wake
+esp_err_t anchor_uwb_init(void);
+esp_err_t anchor_uwb_next_position(anchor_position_t *position);
 
 // LCD port - need to call student written driver
+esp_err_t anchor_lcd_init(void);
+esp_err_t anchor_lcd_show_status(const char *line1, const char *line2);
 
 // Network port - needs to connect over WiFi radio and send JSON contract
+esp_err_t anchor_network_init(void);
+esp_err_t anchor_network_send_position(const anchor_position_t *position);
