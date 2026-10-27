@@ -23,3 +23,40 @@
   - ESP-IDF FreeRTOS https://docs.espressif.com/projects/esp-idf/en/stable/esp32c3/api-reference/system/freertos.html
   - Qorvo DWM3000 https://www.qorvo.com/products/p/DWM3000
 */
+
+// Libraries
+#include "esp_log.h" // log confirmation strings
+#include "esp_err.h"
+#include "freertos/FreeRTOS.h" // real-time systems
+#include "freertos/task.h"
+#include "anchor_ports.h" // anchor port information
+
+// Initialize tag pointer to be implemented in ESP functions
+
+// Start main function
+void app_main(void)
+{
+  // Make missing ports/integration visible
+  // UWB check
+  // Network check
+  // LCD check
+
+  // Port status message in log = success
+  
+  // Check if any missing port connections
+    // Port status message = failure
+  
+  // Implement LCD status message for anchor
+
+  // Temporary polling until more energy-conscious alternatives introduced
+  for (;;)
+  {
+    // initialize anchor position
+    // calculate calibrated anchor position
+    // if the result is passed by ESP, check validity
+      // if position is valid
+        // send anchor position
+        
+  }
+}
+
