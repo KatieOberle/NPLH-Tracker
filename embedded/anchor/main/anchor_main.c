@@ -56,7 +56,15 @@ void app_main(void)
     // if the result is passed by ESP, check validity
       // if position is valid
         // send anchor position
-        
+        // if the result is not passed by ESP, log error
+        // log the tag name, position
+        // LCD status message
+      // otherwise/invalid position
+        // log invalid position estimate
+    // else if the result is not passed, and not issue with unsupported or timeout issues
+      // log that the position read failed
+
+    // small delay for system timing
   }
 }
 
