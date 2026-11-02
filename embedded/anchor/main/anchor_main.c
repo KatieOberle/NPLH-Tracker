@@ -16,6 +16,18 @@
 /*
   Edit history:
   - 10/27/2026: main.c initial skeleton, documentation
+  - 10/30/2026: main.c decisions
+  - 11/1/2026: main.c implementation of decisions
+*/
+
+/*
+  Decisions:
+  - 500 ms shared tag ranging cycles
+  - Staggered ranging slots
+  - Backend handles self-calibration and trilateration calculations
+  - LCD after 10 minute network outage, display WiFi outage and reboot needed
+  - LCD while retrying connection display reconnection attempt and how much time till next reboot required
+  - If no antenna-delay value stored, keep Wi-Fi/LCD/console running, show "UWB needs cal" / "Serial: uwbcal" and skip UWB init
 */
 
 /*
@@ -30,78 +42,124 @@
 #include "freertos/FreeRTOS.h" // real-time systems
 #include "freertos/task.h"
 #include "anchor_ports.h" // anchor port information
+#include "uwb_calibration.h" // anchor calibration header
 
 // Initialize tag pointer to be implemented in ESP functions
 static const char *TAG = "anchor";
 
-// Start main function
+// Start anchor app main function
 void app_main(void)
 {
   ESP_LOGI(TAG, "NPLH anchor application started");
-  // Make missing ports/integration visible
-  // UWB check
-  esp_err_t uwb_result = anchor_uwb_init();
-  // Network check
-  esp_err_t network_result = anchor_network_init();
-  // LCD check
-  esp_err_t lcd_result = anchor_lcd_init();
-
-  // Port status message in log = success
-  ESP_LOGI(TAG, "Port status: UWB = %s network = %s LCD = %s ", 
-            esp_err_to_name(uwb_result),
-            esp_err_to_name(network_result),
-            esp_err_to_name(lcd_result))
-  // Check if any missing port connections
-    // Port status message = failure
-  if (uwb_result != ESP_OK || netowrk_result != ESP_OK || lcd_result != ESP_OK)
+  /*
+    Start calibration store and serial console before checking for
+    saved antenna delay. This lets user calibrate from console even
+    when UWB cannot start.
+  */
+  esp_err_t uwb_result = uwb_calibration_init();
+  if (uwb_result != ESP_OK) 
   {
-    ESP_LOGW(TAG, "One or more hardware/network ports are unavailable");
+    ESP_LOGE(TAG, "UWB init failed: %s", esp_err_to_name(uwb_result));
   }
+
+  esp_err_t console = uwb_calibration_start_console();
+    if (console != ESP_OK) 
+    {
+        ESP_LOGE(TAG, "Serial calibration console failed: %s", esp_err_to_name(console));
+    }
   
-  // Implement LCD status message for anchor
-  (void)anchor_lcd_show_status("Anchor started", "Waiting for UWB");
-  
+  // UWB needs stored antenna delay. If none available, keep other services
+  // running and skip all UWB work until calibration set.
+  uint16_t antenna_delay_dtu = 0;
+  esp_err_t calibration =
+        (uwb_result == ESP_OK) ? uwb_calibration_load(&antenna_delay_dtu) : uwb_result;
+    esp_err_t uwb =
+        (calibration == ESP_OK) ? anchor_uwb_init(antenna_delay_dtu) : ESP_ERR_INVALID_STATE;
+
+    if (calibration != ESP_OK) 
+    {
+        ESP_LOGW(TAG,
+                 "No usable antenna delay; UWB disabled until "
+                 "`uwbcal set <delay_dtu>` then reboot");
+    }
+
+ // start network and LCD even if UWB calibration missing
+    esp_err_t net = anchor_network_init();
+    esp_err_t lcd = anchor_lcd_init();
+
+    ESP_LOGI(TAG, "Ports UWB=%s Wi-Fi=%s LCD=%s",
+             esp_err_to_name(uwb),
+             esp_err_to_name(net),
+             esp_err_to_name(lcd));
+
+  // Show whether anchor ready to range or needs calibration.
+    if (lcd == ESP_OK) 
+    {
+        if (calibration == ESP_OK) 
+        {
+            (void)anchor_lcd_show_status("Anchor ready", "Range service");
+        } 
+        else // "cal" = calibration
+        {
+            (void)anchor_lcd_show_status("UWB needs cal", "Serial: uwbcal");
+        }
+    }
+
   // Temporary polling until more energy-conscious alternatives introduced
   for (;;)
   {
-    // initialize anchor position
-    anchor_position_t position = {0};
-    // calculate calibrated anchor position
-    esp_err_t result = anchor_uwb_next_position(&position);
-    
-    // if the result is passed by ESP, check validity
-    if (result == ESP_OK)
+    // w/o calibration, leave Wi-Fi/LCD/console alive but do not call UWB functions
+    if (calibration == ESP_OK) 
     {
-      if (position.valid)
+      /*
+        Relay backend commands to the UWB layer 
+        replaces old position-only polling
+      */
+      anchor_command_t command = {0};
+      if (anchor_network_next_command(&command) == ESP_OK && anchor_uwb_forward_command(&command) != ESP_OK) 
       {
-        // send anchor position
-        esp_err_t send_result = anchor_network_send_position(&position);
-        // if the result is not passed by ESP, log error
-        if (send_result != ESP_OK)
+        ESP_LOGW(TAG, "UWB command relay failed");
+      }
+
+      // Send tag Locate acks back to backend
+      anchor_locate_ack_t ack = {0};
+      if (anchor_uwb_next_locate_ack(&ack) == ESP_OK && anchor_network_send_locate_ack(&ack) != ESP_OK) 
+      {
+        ESP_LOGW(TAG, "Could not forward tag Locate acknowledgement");
+      }
+
+      // Pair-calibration reports sent separately from tag ranges
+      // allows backend to handle self-calibration
+      anchor_pair_range_t pair = {0};
+      if (anchor_uwb_next_pair_calibration(&pair) == ESP_OK && pair.valid &&
+          anchor_network_send_calibration(&pair) != ESP_OK) 
+      {
+        ESP_LOGW(TAG, "Calibration report send failed");
+      }
+
+      // Publish DS-TWR ranges, backend uses ranges from anchors to calculate tag position
+      anchor_range_t range = {0};
+      esp_err_t result = anchor_uwb_next_ds_twr_range(&range);
+
+      if (result == ESP_OK && range.valid) 
+      {
+        if (anchor_network_send_range(&range) != ESP_OK) 
         {
-          ESP_LOGW(TAG, "Unable to publish position: %s", esp_err_to_name(send_result));
+          ESP_LOGW(TAG, "Range report send failed");
         }
-        // log the tag name, position
-        ESP_LOGI(TAG, "Tag %s position %.2f, %.2f cm", position.tag_id, position.x_cm, position.y_cm);
-        
-        // LCD status message
-        (void)anchor_lcd_show_status("Position updated", position.tag_id);
-      }
-      // otherwise/invalid position
-      else
+      } 
+      else if (result == ESP_OK) 
       {
-        // log invalid position estimate
-        ESP_LOGW(TAG, "Invalid position estimate returned");
+        ESP_LOGW(TAG, "Invalid range omitted from fix");
+      } 
+      else if (result != ESP_ERR_NOT_SUPPORTED && result != ESP_ERR_TIMEOUT) 
+      {
+        ESP_LOGW(TAG, "DS-TWR read failed: %s", esp_err_to_name(result));
       }
     }
-    // else if the result is not passed, and not issue with unsupported or timeout issues
-    else if (result != ESP_ERR_NOT_SUPPORTED && result != ESP_ERR_TIMEOUT)
-    {
-      // log that the position read failed
-      ESP_LOGW(TAG, "UWB position reading failed: %s", esp_err_to_name(result));
-    }
-    // small delay for system timing
-    vTaskDelay(pdMS_TO_TICKS(200));
+
+    // Poll frequently so port layer can align work with shared 500 ms cycle and staggered tag slots
+    vTaskDelay(pdMS_TO_TICKS(20));
   }
 }
 
