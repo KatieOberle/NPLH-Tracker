@@ -1,0 +1,23 @@
+# Show pins/network values needed for anchor
+menu "Anchor settings"
+config DEMO_WIFI_SSID
+    sting "WiFi SSID"
+    default ""
+config DEMO_WIFI_PASSWORD
+    string "WiFi Password"
+    default ""
+config DEMO_APP_HOST
+    string "Computer host"
+    default "000.000.0.0"
+config DEMO_I2C_SDA_GPIO
+    int "SDA GPIO"
+    range 0 21
+    default 4
+config DEMO_I2C_SCL_GPIO
+    int "SCL GPIO"
+    range 0 21
+    default 5
+config DEMO_TEST_UWB
+    bool "Enable UWB"
+    default n
+endmenu
