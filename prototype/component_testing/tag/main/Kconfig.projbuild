@@ -1,0 +1,18 @@
+# Tag LED and sensor settings
+menu "Tag settings"
+config DEMO_I2C_SDA_GPIO
+    int "SDA GPIO"
+    range 0 21
+    default 4
+config DEMO_I2C_SCL_GPIO
+    int "SCL GPIO"
+    range 0 21
+    default 5
+config DEMO_TAG_LED_GPIO
+    int "LED GPIO"
+    range 0 21
+    default 8
+config DEMO_TEST_UWB
+    bool "Enable UWB Demo"
+    default needed
+endmenu

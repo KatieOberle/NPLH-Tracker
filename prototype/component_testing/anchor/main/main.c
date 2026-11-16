@@ -9,7 +9,7 @@
 
 #include "embedded/anchor_ws_client.h"
 #include "embedded/demo_wifi.h"
-#include "i2c_master.h"
+#include "driver/i2c_master.h"
 #include "freertos.h"
 #include <stdint.h>
 // condition for ranging test
