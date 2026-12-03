@@ -26,7 +26,7 @@ static const char *TAG = "tag_test";
 
 static bool read_imu_id(i2c_master_bus_handle_t bus, uint8_t addr, uint8_t *id)
 {
-    // start by configuring IMU I2C communication
+    // configure IMU I2C communication
     i2c_device_config_t config = 
     { 
         .dev_addr_length = I2C_ADDR_BIT_LEN_7,
@@ -62,8 +62,8 @@ void app_main(void)
     {
         .clk_source = I2C_CLK_SRC_DEFAULT,
         .i2c_port = I2C_NUM_0,
-        .sda_io_num = CONFIG_DEMO_I2C_SDA_GPIO,
-        .scl_io_num = CONFIG_DEMO_I2C_SCL_GPIO,
+        .sda_io_num = CONFIG_DEMO_I2C_SDA_GPIO, // declared in menuconfig
+        .scl_io_num = CONFIG_DEMO_I2C_SCL_GPIO, // declared in menuconfig
         .glitch_ignore_cnt = 7,
         .flags.enable_internal_pullup = true // pull up resistors enabled
     };
@@ -71,9 +71,9 @@ void app_main(void)
     i2c_master_bus_handle_t bus;
     ESP_ERROR_CHECK(i2c_new_master_bus(&config, &bus));
     uint8_t id = 0;
-    bool found = read_imu_id(bus, IMU_ADDR_A, &id) || read_imu_id(bus, IMU_ADDR_B, &id);
+    bool found = read_imu_id(bus, IMU_ADDR_A, &id) || read_imu_id(bus, IMU_ADDR_B, &id); // flag for identifying IMU connection
     if (found && id == IMU_VALUE)
-        ESP_LOGI(TAG,"FXLS8974CF Id = 0x%02X", id);
+        ESP_LOGI(TAG,"FXLS8974CF Id = 0x%02X", id); // confirmation
     else
         ESP_LOGE(TAG, "FXLS8974CF missing or different ID read: 0x%02X", id);
     ESP_ERROR_CHECK(i2c_del_master_bus(bus));
@@ -82,6 +82,6 @@ void app_main(void)
         if (uwb_init())
             ESP_LOGI(TAG, "UWB port initiated")
         else
-            ESP_LOGE(TAG, "UWB skipped, Add DWM3000 port and enable DEMO_TEST_UWB");
+            ESP_LOGE(TAG, "UWB skipped, Add DWM3000 port and enable DEMO_TEST_UWB"); // ranging will not occur/attempt if DWM3000
     #endif
 }
